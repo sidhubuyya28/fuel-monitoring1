@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⛽</text></svg>" />
+  <title>FuelVantage | Smart Fuel Telemetry Dashboard</title>
+
+  <!-- Modern Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Leaflet Map CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+  <!-- React, Babel & Utility CDN Libraries -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    /* ----------------------------------------------------
+       FUELVANTAGE PREMIUM DESIGN SYSTEM & VARIABLE DEFINITIONS
+       ---------------------------------------------------- */
+    :root {
+      --bg-primary: 222, 47%, 6%;       /* Dark Slate Background (#090d16) */
+      --bg-secondary: 222, 33%, 11%;     /* Card & Panel Slate (#111726) */
+      --bg-tertiary: 222, 28%, 16%;      /* Hover / Active Elements */
+      
+      --text-primary: 210, 40%, 98%;     /* Pure White / Off-white */
+      --text-secondary: 215, 20%, 65%;   /* Muted Slate Grey */
+      --text-muted: 215, 15%, 45%;       /* Darker Muted Slate */
+
+      --color-accent: 250, 95%, 68%;     /* Bright Neon Indigo/Purple Accent */
+      --color-emerald: 156, 72%, 48%;    /* Safe / Green Level Status */
+      --color-amber: 37, 90%, 51%;       /* Warning Status */
+      --color-crimson: 343, 82%, 53%;    /* Theft Alert Status */
+
+      --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+      --border-radius-sm: 8px;
+      --border-radius-md: 16px;
+      --border-radius-lg: 24px;
+      
+      --transition-fast: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      --transition-smooth: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+
+      --shadow-glow-indigo: 0 0 20px hsla(250, 95%, 68%, 0.2);
+      --shadow-glow-crimson: 0 0 20px hsla(343, 82%, 53%, 0.35);
+      
+      --border-glass: 1px solid rgba(255, 255, 255, 0.05);
+      --backdrop-blur: blur(20px);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: hsl(var(--bg-primary));
+      color: hsl(var(--text-primary));
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      line-height: 1.5;
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+      font-family: var(--font-display);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    /* Layout Components */
+    .app-container {
+      display: flex;
+      min-height: 100vh;
+      position: relative;
+    }
+
+    .sidebar {
+      width: 280px;
+      background-color: hsla(var(--bg-secondary), 0.7);
+      border-right: var(--border-glass);
+      backdrop-filter: var(--backdrop-blur);
+      display: flex;
+      flex-direction: column;
+      padding: 2.5rem 1.5rem;
+      height: 100vh;
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 100;
+    }
+
+    .sidebar-logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 3.5rem;
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, hsl(var(--color-accent)), #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sidebar-logo span.dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: hsl(var(--color-accent));
+      box-shadow: 0 0 10px hsl(var(--color-accent));
+    }
+
+    .sidebar-menu {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      list-style: none;
+    }
+
+    .sidebar-item {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem 1.25rem;
+      color: hsl(var(--text-secondary));
+      border-radius: var(--border-radius-sm);
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition-fast);
+    }
+
+    .sidebar-item:hover {
+      background-color: hsla(var(--bg-tertiary), 0.5);
+      color: hsl(var(--text-primary));
+    }
+
+    .sidebar-item.active {
+      background-color: hsla(var(--color-accent), 0.15);
+      color: hsl(var(--text-primary));
+      border-left: 3px solid hsl(var(--color-accent));
+      font-weight: 600;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding-top: 2rem;
+      border-top: var(--border-glass);
+    }
+
+    .user-avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, hsl(var(--color-accent)), hsl(var(--color-crimson)));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: white;
+    }
+
+    .user-info {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .user-name {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .user-role {
+      font-size: 0.75rem;
+      color: hsl(var(--text-muted));
+    }
+
+    .main-wrapper {
+      margin-left: 280px;
+      flex-grow: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 2.5rem;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2.5rem;
+    }
+
+    .header-title h1 {
+      font-size: 2.2rem;
+      font-weight: 800;
+      background: linear-gradient(to right, #ffffff, hsl(var(--text-secondary)));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .header-title p {
+      color: hsl(var(--text-secondary));
+      font-size: 0.95rem;
+      margin-top: 0.25rem;
+    }
+
+    /* Cards */
+    .card {
+      background-color: hsl(var(--bg-secondary));
+      border: var(--border-glass);
+      border-radius: var(--border-radius-md);
+      padding: 1.75rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      transition: var(--transition-smooth);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, hsla(var(--color-accent), 0.05) 0%, transparent 100%);
+      opacity: 0;
+      transition: var(--transition-smooth);
+      pointer-events: none;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3), var(--shadow-glow-indigo);
+      border-color: hsla(var(--color-accent), 0.2);
+    }
+
+    .card:hover::before {
+      opacity: 1;
+    }
+
+    /* Quick Metrics Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .metric-card {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+    }
+
+    .metric-icon-box {
+      width: 56px;
+      height: 56px;
+      border-radius: var(--border-radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: hsla(var(--color-accent), 0.1);
+      color: hsl(var(--color-accent));
+    }
+
+    .metric-icon-box.emerald {
+      background-color: hsla(var(--color-emerald), 0.1);
+      color: hsl(var(--color-emerald));
+    }
+
+    .metric-icon-box.crimson {
+      background-color: hsla(var(--color-crimson), 0.15);
+      color: hsl(var(--color-crimson));
+      animation: alarm-pulse 2s infinite;
+    }
+
+    .metric-data {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .metric-label {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: hsl(var(--text-secondary));
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .metric-value {
+      font-family: var(--font-display);
+      font-size: 1.75rem;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-top: 0.15rem;
+    }
+
+    /* Animated Fuel Tank Visuals */
+    .fuel-tank-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      height: 100%;
+    }
+
+    .fuel-tank-outer {
+      width: 140px;
+      height: 240px;
+      border: 4px solid hsl(var(--text-secondary));
+      border-radius: 20px 20px 10px 10px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4), inset 0 0 20px rgba(0,0,0,0.5);
+      background-color: rgba(255,255,255,0.02);
+    }
+
+    .fuel-tank-cap {
+      width: 40px;
+      height: 12px;
+      background-color: hsl(var(--text-secondary));
+      position: absolute;
+      top: -14px;
+      left: 50px;
+      border-radius: 4px 4px 0 0;
+    }
+
+    .fuel-tank-liquid {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      transition: height 0.8s ease-in-out, background-color 0.8s ease;
+      overflow: hidden;
+    }
+
+    .fuel-tank-wave {
+      position: absolute;
+      top: -24px;
+      left: 0;
+      width: 200%;
+      height: 40px;
+      background-color: inherit;
+      opacity: 0.55;
+      border-radius: 38%;
+      animation: wave-ripple-left 7s linear infinite;
+    }
+
+    .fuel-tank-wave-secondary {
+      position: absolute;
+      top: -20px;
+      left: -50%;
+      width: 200%;
+      height: 40px;
+      background-color: inherit;
+      opacity: 0.75;
+      border-radius: 40%;
+      animation: wave-ripple-right 5s linear infinite;
+    }
+
+    .fuel-percentage-overlay {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-family: var(--font-display);
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: white;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+      z-index: 5;
+    }
+
+    .fuel-indicator-text {
+      text-align: center;
+      margin-top: 1.25rem;
+    }
+
+    .fuel-indicator-val {
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .fuel-indicator-capacity {
+      font-size: 0.85rem;
+      color: hsl(var(--text-secondary));
+    }
+
+    /* Live Alarm Alert Panels */
+    .alert-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      max-height: 420px;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+
+    .alert-item {
+      padding: 1.25rem;
+      border-radius: var(--border-radius-sm);
+      background-color: hsla(var(--color-crimson), 0.08);
+      border: 1px solid hsla(var(--color-crimson), 0.2);
+      display: flex;
+      gap: 1rem;
+      align-items: flex-start;
+      animation: slide-in 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .alert-item.theft {
+      box-shadow: 0 0 15px hsla(var(--color-crimson), 0.15);
+      animation: flash-red 2.5s infinite;
+    }
+
+    .alert-item.warning {
+      background-color: hsla(var(--color-amber), 0.08);
+      border-color: hsla(var(--color-amber), 0.2);
+    }
+
+    .alert-icon-box {
+      color: hsl(var(--color-crimson));
+    }
+
+    .alert-item.warning .alert-icon-box {
+      color: hsl(var(--color-amber));
+    }
+
+    .alert-content {
+      flex-grow: 1;
+    }
+
+    .alert-msg {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: white;
+    }
+
+    .alert-subtext {
+      font-size: 0.8rem;
+      color: hsl(var(--text-secondary));
+      margin-top: 0.25rem;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Dashboard Split layout */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1.8fr 1.2fr;
+      gap: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .vehicles-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .vehicle-row-card {
+      background-color: hsl(var(--bg-secondary));
+      border: var(--border-glass);
+      border-radius: var(--border-radius-sm);
+      padding: 1.25rem;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1.5fr 1fr;
+      align-items: center;
+      cursor: pointer;
+      transition: var(--transition-fast);
+    }
+
+    .vehicle-row-card:hover, .vehicle-row-card.selected {
+      background-color: hsla(var(--bg-tertiary), 0.8);
+      border-color: hsla(var(--color-accent), 0.3);
+      transform: translateX(4px);
+    }
+
+    .vehicle-row-card.selected {
+      border-left: 4px solid hsl(var(--color-accent));
+    }
+
+    .vehicle-name-info {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .vehicle-plate {
+      font-size: 0.8rem;
+      color: hsl(var(--text-muted));
+    }
+
+    .progress-bar-container {
+      width: 100%;
+      height: 6px;
+      background-color: hsla(255, 255, 255, 0.05);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 0.5rem;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.5s ease-out;
+    }
+
+    .status-badge {
+      padding: 0.25rem 0.65rem;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-align: center;
+      display: inline-block;
+    }
+
+    .status-badge.active {
+      background-color: hsla(var(--color-emerald), 0.15);
+      color: hsl(var(--color-emerald));
+    }
+
+    .status-badge.warning {
+      background-color: hsla(var(--color-amber), 0.15);
+      color: hsl(var(--color-amber));
+    }
+
+    .status-badge.alert {
+      background-color: hsla(var(--color-crimson), 0.2);
+      color: hsl(var(--color-crimson));
+      animation: badge-pulse 1.5s infinite;
+    }
+
+    .status-badge.idle {
+      background-color: hsla(var(--text-secondary), 0.15);
+      color: hsl(var(--text-secondary));
+    }
+
+    /* Forms */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .form-group label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: hsl(var(--text-secondary));
+    }
+
+    .form-input {
+      background-color: hsla(var(--bg-primary), 0.5);
+      border: var(--border-glass);
+      border-radius: var(--border-radius-sm);
+      padding: 0.85rem 1rem;
+      color: white;
+      font-size: 0.95rem;
+      outline: none;
+      transition: var(--transition-fast);
+    }
+
+    .form-input:focus {
+      border-color: hsl(var(--color-accent));
+      box-shadow: 0 0 10px hsla(var(--color-accent), 0.15);
+    }
+
+    .btn-submit {
+      background: linear-gradient(135deg, hsl(var(--color-accent)), #a855f7);
+      border: none;
+      color: white;
+      padding: 0.95rem;
+      border-radius: var(--border-radius-sm);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--transition-fast);
+      box-shadow: var(--shadow-glow-indigo);
+    }
+
+    .btn-submit:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 20px hsla(var(--color-accent), 0.4);
+    }
+
+    /* Glass Tables */
+    .table-container {
+      overflow-x: auto;
+      border-radius: var(--border-radius-md);
+      border: var(--border-glass);
+      background-color: hsl(var(--bg-secondary));
+    }
+
+    .premium-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    .premium-table th {
+      padding: 1.25rem;
+      background-color: hsla(255, 255, 255, 0.02);
+      color: hsl(var(--text-secondary));
+      font-weight: 600;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: var(--border-glass);
+    }
+
+    .premium-table td {
+      padding: 1.25rem;
+      border-bottom: var(--border-glass);
+      font-size: 0.95rem;
+      color: white;
+    }
+
+    .premium-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Maps */
+    .leaflet-map-wrapper {
+      height: 480px;
+      border-radius: var(--border-radius-md);
+      border: var(--border-glass);
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+      position: relative;
+    }
+
+    /* Glass Login Portal */
+    .login-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: hsl(var(--bg-primary));
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+    }
+
+    .login-bg-glow {
+      position: absolute;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, hsla(var(--color-accent), 0.15) 0%, transparent 70%);
+      top: -200px;
+      left: -200px;
+      pointer-events: none;
+    }
+
+    .login-bg-glow.crimson {
+      top: auto;
+      bottom: -200px;
+      right: -200px;
+      left: auto;
+      background: radial-gradient(circle, hsla(var(--color-crimson), 0.15) 0%, transparent 70%);
+    }
+
+    .login-card {
+      width: 440px;
+      background-color: hsla(var(--bg-secondary), 0.65);
+      backdrop-filter: var(--backdrop-blur);
+      border: var(--border-glass);
+      border-radius: var(--border-radius-lg);
+      padding: 3rem;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+      z-index: 10;
+      text-align: center;
+    }
+
+    .login-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-family: var(--font-display);
+      font-size: 2rem;
+      font-weight: 800;
+      margin-bottom: 2rem;
+      background: linear-gradient(135deg, hsl(var(--color-accent)), #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Animations */
+    @keyframes wave-ripple-left {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @keyframes wave-ripple-right {
+      0% { transform: rotate(360deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    @keyframes alarm-pulse {
+      0%, 100% { box-shadow: 0 0 10px hsla(var(--color-crimson), 0.2); transform: scale(1); }
+      50% { box-shadow: 0 0 25px hsla(var(--color-crimson), 0.6); transform: scale(1.05); background-color: hsla(var(--color-crimson), 0.25); }
+    }
+
+    @keyframes badge-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    @keyframes flash-red {
+      0%, 100% { background-color: hsla(var(--color-crimson), 0.08); border-color: hsla(var(--color-crimson), 0.20); }
+      50% { background-color: hsla(var(--color-crimson), 0.18); border-color: hsla(var(--color-crimson), 0.50); }
+    }
+
+    @keyframes slide-in {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- React JSX Application Code -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // ----------------------------------------------------
+    // SHIELD / SECURITY MOCK TELEMETRY SEED
+    // ----------------------------------------------------
+    const seedRoutes = {
+      routeA: [
+        { lat: 40.7128, lng: -74.006 },
+        { lat: 40.7158, lng: -74.009 },
+        { lat: 40.7188, lng: -74.012 },
+        { lat: 40.7228, lng: -74.015 },
+        { lat: 40.7258, lng: -74.018 },
+        { lat: 40.7288, lng: -74.020 },
+        { lat: 40.7308, lng: -74.025 },
+        { lat: 40.7328, lng: -74.030 }
+      ],
+      routeB: [
+        { lat: 34.0522, lng: -118.2437 },
+        { lat: 34.0552, lng: -118.2487 },
+        { lat: 34.0582, lng: -118.2537 },
+        { lat: 34.0622, lng: -118.2587 },
+        { lat: 34.0652, lng: -118.2637 },
+        { lat: 34.0682, lng: -118.2687 }
+      ]
+    };
+
+    const initialVehicles = [
+      {
+        id: "V-101",
+        name: "Volvo FH16 Heavy Duty",
+        driver: "Alex Mercer",
+        plate: "TX-901-LL",
+        fuelCapacity: 500,
+        currentFuel: 382.4,
+        fuelTemp: 24.2,
+        efficiency: 32.5,
+        speed: 72,
+        status: "Active",
+        routeId: "routeA",
+        routeIndex: 0,
+        direction: 1,
+        coordinates: seedRoutes.routeA[0]
+      },
+      {
+        id: "V-102",
+        name: "Scania R500 Long Haul",
+        driver: "Elena Rostova",
+        plate: "CA-442-XM",
+        fuelCapacity: 600,
+        currentFuel: 489.1,
+        fuelTemp: 22.8,
+        efficiency: 29.8,
+        speed: 68,
+        status: "Active",
+        routeId: "routeB",
+        routeIndex: 2,
+        direction: 1,
+        coordinates: seedRoutes.routeB[2]
+      },
+      {
+        id: "V-103",
+        name: "Mercedes Actros Delivery",
+        driver: "Marcus Vance",
+        plate: "NY-883-PP",
+        fuelCapacity: 350,
+        currentFuel: 82.5,
+        fuelTemp: 26.5,
+        efficiency: 24.2,
+        speed: 0,
+        status: "Idle",
+        routeId: "routeA",
+        routeIndex: 4,
+        direction: 1,
+        coordinates: seedRoutes.routeA[4]
+      }
+    ];
+
+    const initialRefuels = [
+      {
+        id: "R-1001",
+        vehicleId: "V-101",
+        vehicleName: "Volvo FH16 Heavy Duty",
+        driver: "Alex Mercer",
+        date: new Date().toISOString(),
+        litersAdded: 240,
+        totalCost: 340.80,
+        station: "Shell Station #402",
+        status: "Verified"
+      },
+      {
+        id: "R-1002",
+        vehicleId: "V-102",
+        vehicleName: "Scania R500 Long Haul",
+        driver: "Elena Rostova",
+        date: new Date(Date.now() - 86400000).toISOString(),
+        litersAdded: 310,
+        totalCost: 449.50,
+        station: "Texaco Interstate 80",
+        status: "Verified"
+      }
+    ];
+
+    // ----------------------------------------------------
+    // COMPONENT: LOG PORTAL
+    // ----------------------------------------------------
+    function Login({ onLogin }) {
+      const [username, setUsername] = useState('');
+      const [password, setPassword] = useState('');
+      const [error, setError] = useState('');
+
+      const onSubmit = (e) => {
+        e.preventDefault();
+        if (username.trim().toLowerCase() === 'admin' && password === 'admin123') {
+          onLogin();
+        } else {
+          setError('Invalid controller username or access key.');
+        }
+      };
+
+      return (
+        <div className="login-screen">
+          <div className="login-bg-glow"></div>
+          <div className="login-bg-glow crimson"></div>
+          <div className="login-card">
+            <div className="login-logo">
+              <span className="dot"></span>
+              FuelVantage
+            </div>
+            <h2 style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '0.5rem' }}>Fleet Command Portal</h2>
+            <p style={{ color: 'hsl(var(--text-secondary))', fontSize: '0.85rem', marginBottom: '2rem' }}>
+              Decrypt credentials to authorize telemetry dashboard.
+            </p>
+            {error && (
+              <div style={{ backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444', padding: '0.75rem', borderRadius: '8px', fontSize: '0.85rem', marginBottom: '1.5rem' }}>
+                {error}
+              </div>
+            )}
+            <form onSubmit={onSubmit}>
+              <div className="form-group" style={{ textAlign: 'left' }}>
+                <label>Controller Username</label>
+                <input type="text" className="form-input" placeholder="e.g. admin" value={username} onChange={e => setUsername(e.target.value)} required />
+              </div>
+              <div className="form-group" style={{ textAlign: 'left', marginBottom: '2rem' }}>
+                <label>Security Access Code</label>
+                <input type="password" className="form-input" placeholder="e.g. admin123" value={password} onChange={e => setPassword(e.target.value)} required />
+              </div>
+              <button type="submit" className="btn-submit" style={{ width: '100%' }}>Unlock Systems</button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // ----------------------------------------------------
+    // COMPONENT: VISUAL FUEL TANK
+    // ----------------------------------------------------
+    function FuelTankVisual({ currentFuel, fuelCapacity }) {
+      const percentage = Math.round((currentFuel / fuelCapacity) * 100);
+      let fuelColor = 'hsl(var(--color-emerald))';
+      let glowColor = 'hsla(var(--color-emerald), 0.4)';
+
+      if (percentage < 15) {
+        fuelColor = 'hsl(var(--color-crimson))';
+        glowColor = 'hsla(var(--color-crimson), 0.6)';
+      } else if (percentage < 45) {
+        fuelColor = 'hsl(var(--color-amber))';
+        glowColor = 'hsla(var(--color-amber), 0.4)';
+      }
+
+      return (
+        <div className="fuel-tank-container">
+          <div className="fuel-tank-outer">
+            <div className="fuel-tank-cap"></div>
+            <div className="fuel-tank-liquid" style={{ height: `${percentage}%`, backgroundColor: fuelColor, boxShadow: `0 0 30px ${glowColor}` }}>
+              {percentage > 5 && <div className="fuel-tank-wave"></div>}
+              {percentage > 5 && <div className="fuel-tank-wave-secondary"></div>}
+            </div>
+            <div className="fuel-percentage-overlay">{percentage}%</div>
+          </div>
+          <div className="fuel-indicator-text">
+            <div className="fuel-indicator-val" style={{ color: fuelColor }}>{currentFuel.toFixed(1)} L</div>
+            <div className="fuel-indicator-capacity">of {fuelCapacity}L capacity</div>
+          </div>
+        </div>
+      );
+    }
+
+    // ----------------------------------------------------
+    // COMPONENT: GPS INTERACTIVE MAP
+    // ----------------------------------------------------
+    function TrackingMap({ vehicles, selectedVehicle, setSelectedVehicle, thefts }) {
+      const mapContainerRef = useRef(null);
+      const mapInstanceRef = useRef(null);
+      const markersRef = useRef({});
+
+      useEffect(() => {
+        if (!mapInstanceRef.current && mapContainerRef.current) {
+          // Initialize Leaflet Map
+          const map = L.map(mapContainerRef.current).setView([40.7128, -74.006], 13);
+          
+          L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            maxZoom: 19
+          }).addTo(map);
+
+          mapInstanceRef.current = map;
+        }
+
+        const map = mapInstanceRef.current;
+        if (!map) return;
+
+        // Render Vehicle Markers
+        vehicles.forEach(v => {
+          const coords = [v.coordinates.lat, v.coordinates.lng];
+          let color = '#6366f1';
+          if (v.status === 'Active') color = '#10b981';
+          else if (v.status === 'Warning') color = '#f59e0b';
+          else if (v.status === 'Alert') color = '#ef4444';
+
+          const markerHtml = `
+            <div style="background-color: ${color}; width: 28px; height: 28px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 10px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 11px;">
+              ${v.id.split('-')[1]}
+            </div>
+          `;
+
+          if (markersRef.current[v.id]) {
+            markersRef.current[v.id].setLatLng(coords);
+          } else {
+            const marker = L.marker(coords, {
+              icon: L.divIcon({
+                html: markerHtml,
+                className: 'leaflet-vehicle-icon',
+                iconSize: [28, 28],
+                iconAnchor: [14, 14]
+              })
+            }).addTo(map).bindPopup(`<strong>${v.name}</strong><br>Speed: ${v.speed} km/h<br>Fuel: ${v.currentFuel} L`);
+            
+            marker.on('click', () => setSelectedVehicle(v));
+            markersRef.current[v.id] = marker;
+          }
+        });
+
+        // Center map on selected vehicle
+        if (selectedVehicle) {
+          map.setView([selectedVehicle.coordinates.lat, selectedVehicle.coordinates.lng], 13);
+        }
+      }, [vehicles, selectedVehicle]);
+
+      return (
+        <div className="leaflet-map-wrapper">
+          <div ref={mapContainerRef} style={{ width: '100%', height: '100%' }}></div>
+        </div>
+      );
+    }
+
+    // ----------------------------------------------------
+    // COMPONENT: ANALYTICS CHART
+    // ----------------------------------------------------
+    function AnalyticsCharts({ vehicles }) {
+      const chartRef = useRef(null);
+      const chartInstanceRef = useRef(null);
+
+      useEffect(() => {
+        if (chartRef.current) {
+          const ctx = chartRef.current.getContext('2d');
+          if (chartInstanceRef.current) chartInstanceRef.current.destroy();
+
+          chartInstanceRef.current = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: vehicles.map(v => v.id),
+              datasets: [{
+                label: 'Fuel Sensor Efficiency (L/100km)',
+                data: vehicles.map(v => v.efficiency),
+                backgroundColor: 'rgba(99, 102, 241, 0.65)',
+                borderColor: 'rgb(99, 102, 241)',
+                borderWidth: 2,
+                borderRadius: 8
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { labels: { color: 'hsl(var(--text-secondary))' } }
+              },
+              scales: {
+                x: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { color: 'hsl(var(--text-secondary))' } },
+                y: { grid: { color: 'rgba(255,255,255,0.03)' }, ticks: { color: 'hsl(var(--text-secondary))' } }
+              }
+            }
+          });
+        }
+      }, [vehicles]);
+
+      return (
+        <div className="card" style={{ height: '360px' }}>
+          <canvas ref={chartRef}></canvas>
+        </div>
+      );
+    }
+
+    // ----------------------------------------------------
+    // MAIN APP WRAPPER
+    // ----------------------------------------------------
+    function App() {
+      const [isLoggedIn, setIsLoggedIn] = useState(false);
+      const [currentPage, setCurrentPage] = useState('dashboard');
+      const [vehicles, setVehicles] = useState(initialVehicles);
+      const [selectedVehicle, setSelectedVehicle] = useState(initialVehicles[0]);
+      const [refuelLogs, setRefuelLogs] = useState(initialRefuels);
+      const [theftLogs, setTheftLogs] = useState([]);
+      const [banner, setBanner] = useState(null);
+      const [manualLiters, setManualLiters] = useState('');
+      const [manualPrice, setManualPrice] = useState('1.42');
+      const [successMsg, setSuccessMsg] = useState('');
+
+      // Telemetry Simulation loop
+      useEffect(() => {
+        if (!isLoggedIn) return;
+
+        let ticks = 0;
+        const interval = setInterval(() => {
+          ticks++;
+
+          setVehicles(prev => {
+            const updated = prev.map(vehicle => {
+              let { currentFuel, fuelCapacity, speed, routeIndex, direction, status, coordinates } = vehicle;
+              const route = seedRoutes[vehicle.routeId === 'routeB' ? 'routeB' : 'routeA'];
+
+              // GPS Move
+              if (speed > 0) {
+                routeIndex += direction;
+                if (routeIndex >= route.length - 1) direction = -1;
+                else if (routeIndex <= 0) direction = 1;
+                coordinates = route[routeIndex];
+              }
+
+              // Normal fuel drainage
+              if (speed > 0 && status === 'Active') {
+                currentFuel = Math.max(0, currentFuel - (vehicle.efficiency / 100) * 0.15);
+                if (currentFuel < fuelCapacity * 0.15) status = 'Warning';
+              }
+
+              // Dynamic Theft Simulation Trigger (occurring at tick 12 on vehicle V-103)
+              if (ticks === 10 && vehicle.id === 'V-103') {
+                const stolen = 35.0;
+                currentFuel = Math.max(0, currentFuel - stolen);
+                status = 'Alert';
+
+                const alertObj = {
+                  id: `T-${Date.now()}`,
+                  vehicleId: vehicle.id,
+                  vehicleName: vehicle.name,
+                  litersStolen: stolen,
+                  locationName: 'East Industrial Depot Area #3',
+                  date: new Date().toISOString(),
+                  status: 'Active'
+                };
+
+                setTheftLogs(prevLogs => [alertObj, ...prevLogs]);
+                setBanner(`CRITICAL SYSTEM ALARM: Fuel Theft drop of ${stolen}L on vehicle ${vehicle.name}! Location: East Industrial Depot Area #3`);
+
+                // Alarm sound synth
+                try {
+                  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                  const osc = ctx.createOscillator();
+                  const gain = ctx.createGain();
+                  osc.type = 'sawtooth';
+                  osc.frequency.setValueAtTime(440, ctx.currentTime);
+                  gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                  osc.connect(gain);
+                  gain.connect(ctx.destination);
+                  osc.start();
+                  osc.stop(ctx.currentTime + 0.35);
+                } catch (e) {}
+              }
+
+              return {
+                ...vehicle,
+                currentFuel: parseFloat(currentFuel.toFixed(1)),
+                routeIndex,
+                direction,
+                status,
+                coordinates
+              };
+            });
+
+            // Update focused vehicle details
+            setSelectedVehicle(prevSelected => {
+              if (!prevSelected) return null;
+              return updated.find(v => v.id === prevSelected.id) || prevSelected;
+            });
+
+            return updated;
+          });
+
+        }, 3000);
+
+        return () => clearInterval(interval);
+      }, [isLoggedIn]);
+
+      const onManualRefuelSubmit = (e) => {
+        e.preventDefault();
+        if (!manualLiters) return;
+
+        const litersVal = parseFloat(manualLiters);
+        const costVal = parseFloat(manualPrice);
+        const totalCostVal = litersVal * costVal;
+
+        const newLog = {
+          id: `R-${Date.now()}`,
+          vehicleId: selectedVehicle.id,
+          vehicleName: selectedVehicle.name,
+          driver: selectedVehicle.driver,
+          date: new Date().toISOString(),
+          litersAdded: litersVal,
+          totalCost: parseFloat(totalCostVal.toFixed(2)),
+          station: 'Shell Station Depot #1',
+          status: 'Verified'
+        };
+
+        setRefuelLogs(prev => [newLog, ...prev]);
+        setVehicles(prevVehicles => {
+          return prevVehicles.map(v => {
+            if (v.id === selectedVehicle.id) {
+              const updatedFuel = Math.min(v.fuelCapacity, v.currentFuel + litersVal);
+              const clearStatus = updatedFuel > v.fuelCapacity * 0.2 ? 'Active' : v.status;
+              return { ...v, currentFuel: updatedFuel, status: clearStatus };
+            }
+            return v;
+          });
+        });
+
+        setSuccessMsg(`Refueling of ${litersVal}L recorded safely!`);
+        setManualLiters('');
+        setTimeout(() => setSuccessMsg(''), 4000);
+      };
+
+      const handleSimulateTheft = (vehicleId) => {
+        setVehicles(prev => {
+          return prev.map(v => {
+            if (v.id === vehicleId) {
+              const stolen = 25.0;
+              const currentVal = Math.max(0, v.currentFuel - stolen);
+              
+              const alertObj = {
+                id: `T-${Date.now()}`,
+                vehicleId: v.id,
+                vehicleName: v.name,
+                litersStolen: stolen,
+                locationName: 'Manual Simulation Coordinate',
+                date: new Date().toISOString(),
+                status: 'Active'
+              };
+
+              setTheftLogs(prevLogs => [alertObj, ...prevLogs]);
+              setBanner(`CRITICAL ANOMALY ALERT: Fuel theft of ${stolen}L simulated on vehicle ${v.name}!`);
+
+              return { ...v, currentFuel: currentVal, status: 'Alert' };
+            }
+            return v;
+          });
+        });
+      };
+
+      if (!isLoggedIn) {
+        return <Login onLogin={() => setIsLoggedIn(true)} />;
+      }
+
+      const totalLiters = vehicles.reduce((sum, v) => sum + v.currentFuel, 0);
+      const activeAlerts = vehicles.filter(v => v.status === 'Alert').length + theftLogs.filter(t => t.status === 'Active').length;
+
+      return (
+        <div className="app-container">
+          
+          {/* Sidebar */}
+          <div className="sidebar">
+            <div className="sidebar-logo">
+              <span className="dot"></span>
+              FuelVantage
+            </div>
+            <ul className="sidebar-menu">
+              <li className={`sidebar-item ${currentPage === 'dashboard' ? 'active' : ''}`} onClick={() => setCurrentPage('dashboard')}>
+                <span style={{ fontSize: '1.25rem' }}>📊</span> Dashboard
+              </li>
+              <li className={`sidebar-item ${currentPage === 'tracking' ? 'active' : ''}`} onClick={() => setCurrentPage('tracking')}>
+                <span style={{ fontSize: '1.25rem' }}>🗺️</span> GPS Tracking
+              </li>
+              <li className={`sidebar-item ${currentPage === 'refueling' ? 'active' : ''}`} onClick={() => setCurrentPage('refueling')}>
+                <span style={{ fontSize: '1.25rem' }}>⛽</span> Refueling Log
+              </li>
+              <li className={`sidebar-item ${currentPage === 'analytics' ? 'active' : ''}`} onClick={() => setCurrentPage('analytics')}>
+                <span style={{ fontSize: '1.25rem' }}>📈</span> Analytics
+              </li>
+            </ul>
+            <div className="sidebar-footer">
+              <div className="user-avatar">AD</div>
+              <div className="user-info">
+                <span className="user-name">Admin Portal</span>
+                <span className="user-role">Fleet Controller</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Main Content */}
+          <div className="main-wrapper">
+            
+            {banner && (
+              <div style={{ backgroundColor: 'hsla(var(--color-crimson), 0.15)', border: '1px solid hsla(var(--color-crimson), 0.4)', borderRadius: '12px', padding: '1rem 1.5rem', marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 0 20px rgba(239, 68, 68, 0.2)', animation: 'flash-red 2s infinite' }}>
+                <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{banner}</span>
+                <button onClick={() => setBanner(null)} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', padding: '0.3rem 0.6rem', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>Acknowledge</button>
+              </div>
+            )}
+
+            <div className="header">
+              <div className="header-title">
+                <h1>{currentPage === 'dashboard' ? 'Fleet Dashboard' : currentPage === 'tracking' ? 'GPS Telemetry Vector Map' : currentPage === 'refueling' ? 'Refueling Database' : 'Fuel Analytics & Audits'}</h1>
+                <p>Real-time sensor telemetry and fuel metrics feed.</p>
+              </div>
+              <div style={{ fontSize: '0.8rem', backgroundColor: 'hsla(var(--bg-secondary), 0.5)', border: 'var(--border-glass)', padding: '0.5rem 1rem', borderRadius: '20px' }}>
+                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10b981', display: 'inline-block', marginRight: '6px' }}></span>
+                Telemetry Live Simulator Active
+              </div>
+            </div>
+
+            {/* PAGE: DASHBOARD */}
+            {currentPage === 'dashboard' && (
+              <div>
+                <div className="metrics-grid">
+                  <div className="card metric-card">
+                    <div className="metric-icon-box">⛽</div>
+                    <div className="metric-data">
+                      <span className="metric-label">Fleet Level</span>
+                      <span className="metric-value">{totalLiters.toFixed(1)} L</span>
+                    </div>
+                  </div>
+                  <div className="card metric-card">
+                    <div className="metric-icon-box emerald">📈</div>
+                    <div className="metric-data">
+                      <span className="metric-label">Efficiency</span>
+                      <span className="metric-value">28.8 L/100k</span>
+                    </div>
+                  </div>
+                  <div className="card metric-card">
+                    <div className="metric-icon-box">💰</div>
+                    <div className="metric-data">
+                      <span className="metric-label">Expenses</span>
+                      <span className="metric-value">$790.30</span>
+                    </div>
+                  </div>
+                  <div className="card metric-card">
+                    <div className={`metric-icon-box ${activeAlerts > 0 ? 'crimson' : 'emerald'}`}>🚨</div>
+                    <div className="metric-data">
+                      <span className="metric-label">Alerts</span>
+                      <span className="metric-value" style={{ color: activeAlerts > 0 ? '#ef4444' : 'inherit' }}>{activeAlerts} Active</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="dashboard-grid">
+                  <div className="vehicles-panel">
+                    <h2 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>Active Fleet Sensor Telemetry</h2>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                      {vehicles.map(v => (
+                        <div key={v.id} className={`vehicle-row-card ${selectedVehicle.id === v.id ? 'selected' : ''}`} onClick={() => setSelectedVehicle(v)}>
+                          <div className="vehicle-name-info">
+                            <span style={{ fontWeight: 700 }}>{v.id} - {v.name.split(' ')[0]}</span>
+                            <span className="vehicle-plate">{v.plate}</span>
+                          </div>
+                          <div>
+                            <span style={{ fontSize: '0.8rem', color: 'hsl(var(--text-secondary))' }}>Driver</span>
+                            <div style={{ fontSize: '0.85rem', fontWeight: 500 }}>{v.driver.split(' ')[0]}</div>
+                          </div>
+                          <div>
+                            <span style={{ fontSize: '0.8rem', color: 'hsl(var(--text-secondary))' }}>Live Fuel</span>
+                            <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>
+                              {v.currentFuel} L <span style={{ color: 'hsl(var(--color-emerald))', fontSize: '0.75rem' }}>({Math.round((v.currentFuel/v.fuelCapacity)*100)}%)</span>
+                            </div>
+                            <div className="progress-bar-container">
+                              <div className="progress-bar-fill" style={{ width: `${(v.currentFuel/v.fuelCapacity)*100}%`, backgroundColor: '#10b981' }}></div>
+                            </div>
+                          </div>
+                          <div style={{ textAlign: 'right' }}>
+                            <span className={`status-badge ${v.status.toLowerCase()}`}>{v.status}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="card" style={{ marginBottom: '1.5rem' }}>
+                      <h3 style={{ fontSize: '1.1rem', marginBottom: '1rem' }}>Live Tank Level: {selectedVehicle.id}</h3>
+                      <FuelTankVisual currentFuel={selectedVehicle.currentFuel} fuelCapacity={selectedVehicle.fuelCapacity} />
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginTop: '1rem', paddingTop: '1rem', borderTop: 'var(--border-glass)', fontSize: '0.85rem' }}>
+                        <div>
+                          <span style={{ color: 'hsl(var(--text-muted))' }}>Temp Sensor:</span>
+                          <div style={{ fontWeight: 600 }}>{selectedVehicle.fuelTemp} °C</div>
+                        </div>
+                        <div>
+                          <span style={{ color: 'hsl(var(--text-muted))' }}>Speed:</span>
+                          <div style={{ fontWeight: 600 }}>{selectedVehicle.speed} km/h</div>
+                        </div>
+                      </div>
+
+                      {/* Developer Simulation trigger in browser */}
+                      <div style={{ marginTop: '1.25rem', padding: '1rem', backgroundColor: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.04)' }}>
+                        <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#ef4444', display: 'flex', alignItems: 'center', gap: '0.25rem', marginBottom: '0.5rem' }}>
+                          ⚠️ Simulation Controller
+                        </span>
+                        <button onClick={() => handleSimulateTheft(selectedVehicle.id)} style={{ width: '100%', backgroundColor: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#ef4444', padding: '0.5rem', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 'bold', cursor: 'pointer' }}>
+                          Simulate Fuel Theft (Drop 25L)
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* PAGE: GPS MAP */}
+            {currentPage === 'tracking' && (
+              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2rem' }}>
+                <div>
+                  <h2 style={{ fontSize: '1.25rem', marginBottom: '1rem' }}>Fleet Map Focus</h2>
+                  <TrackingMap vehicles={vehicles} selectedVehicle={selectedVehicle} setSelectedVehicle={setSelectedVehicle} thefts={theftLogs} />
+                </div>
+                <div className="card">
+                  <h3 style={{ fontSize: '1.2rem', marginBottom: '1rem' }}>Sensor Coordinate Info</h3>
+                  {selectedVehicle ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                      <div>
+                        <h4 style={{ fontSize: '1.1rem' }}>{selectedVehicle.name}</h4>
+                        <span style={{ fontSize: '0.8rem', color: 'hsl(var(--text-muted))' }}>Plate: {selectedVehicle.plate}</span>
+                      </div>
+                      <div style={{ borderTop: 'var(--border-glass)', paddingTop: '1rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                          <span>Assigned Driver:</span>
+                          <strong>{selectedVehicle.driver}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginTop: '0.5rem' }}>
+                          <span>Live Latitude:</span>
+                          <strong>{selectedVehicle.coordinates.lat.toFixed(6)}</strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginTop: '0.5rem' }}>
+                          <span>Live Longitude:</span>
+                          <strong>{selectedVehicle.coordinates.lng.toFixed(6)}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <p style={{ color: 'hsl(var(--text-muted))' }}>Select vehicle to view telemetry.</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* PAGE: REFUELING */}
+            {currentPage === 'refueling' && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 2fr', gap: '2rem' }}>
+                <div className="card">
+                  <h3 style={{ fontSize: '1.2rem', marginBottom: '1.25rem' }}>Log Calibration Entry</h3>
+                  {successMsg && <div style={{ backgroundColor: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)', color: '#10b981', padding: '0.75rem', borderRadius: '8px', fontSize: '0.85rem', marginBottom: '1rem' }}>{successMsg}</div>}
+                  <form onSubmit={onManualRefuelSubmit}>
+                    <div className="form-group">
+                      <label>Target Fleet Vehicle</label>
+                      <select className="form-input" style={{ backgroundColor: 'hsl(var(--bg-primary))' }} value={selectedVehicle.id} onChange={e => setSelectedVehicle(vehicles.find(v => v.id === e.target.value))}>
+                        {vehicles.map(v => <option key={v.id} value={v.id}>{v.id} - {v.name}</option>)}
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label>Liters Refueled</label>
+                      <input type="number" step="0.1" className="form-input" placeholder="e.g. 120.0" value={manualLiters} onChange={e => setManualLiters(e.target.value)} required />
+                    </div>
+                    <div className="form-group">
+                      <label>Price per Liter ($)</label>
+                      <input type="number" step="0.01" className="form-input" value={manualPrice} onChange={e => setManualPrice(e.target.value)} required />
+                    </div>
+                    <div style={{ padding: '0.75rem', backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '8px', marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '0.8rem', color: 'hsl(var(--text-muted))' }}>Calculated Cost:</span>
+                      <strong style={{ color: 'hsl(var(--color-accent))' }}>${((parseFloat(manualLiters)||0)*(parseFloat(manualPrice)||0)).toFixed(2)}</strong>
+                    </div>
+                    <button type="submit" className="btn-submit" style={{ width: '100%' }}>Broadcast Refuel Entry</button>
+                  </form>
+                </div>
+
+                <div>
+                  <h3 style={{ fontSize: '1.25rem', marginBottom: '1rem' }}>Refueling Telemetry Log</h3>
+                  <div className="table-container">
+                    <table className="premium-table">
+                      <thead>
+                        <tr>
+                          <th>Vehicle</th>
+                          <th>Liters</th>
+                          <th>Total Cost</th>
+                          <th>Depot Station</th>
+                          <th>Timestamp</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {refuelLogs.map(log => (
+                          <tr key={log.id}>
+                            <td style={{ fontWeight: 700 }}>{log.vehicleId}</td>
+                            <td style={{ color: '#10b981', fontWeight: 600 }}>+{log.litersAdded} L</td>
+                            <td>${log.totalCost.toFixed(2)}</td>
+                            <td>{log.station}</td>
+                            <td style={{ fontSize: '0.8rem', color: 'hsl(var(--text-secondary))' }}>{new Date(log.date).toLocaleDateString()}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* PAGE: ANALYTICS */}
+            {currentPage === 'analytics' && (
+              <div>
+                <AnalyticsCharts vehicles={vehicles} />
+                <div style={{ marginTop: '2rem' }}>
+                  <h3 style={{ fontSize: '1.25rem', marginBottom: '1rem', color: '#ef4444' }}>🚨 Anomaly & Theft Logs</h3>
+                  <div className="table-container">
+                    <table className="premium-table">
+                      <thead>
+                        <tr>
+                          <th>Vehicle ID</th>
+                          <th>Estimated Stolen</th>
+                          <th>Location Context</th>
+                          <th>Time Flagged</th>
+                          <th>Audit Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {theftLogs.length === 0 ? (
+                          <tr>
+                            <td colSpan="5" style={{ textAlign: 'center', padding: '2rem', color: 'hsl(var(--text-muted))' }}>
+                              All telemetry secure. No theft events logged.
+                            </td>
+                          </tr>
+                        ) : (
+                          theftLogs.map(log => (
+                            <tr key={log.id}>
+                              <td style={{ fontWeight: 700, color: '#ef4444' }}>{log.vehicleId}</td>
+                              <td style={{ color: '#ef4444', fontWeight: 600 }}>-{log.litersStolen} L</td>
+                              <td>{log.locationName}</td>
+                              <td>{new Date(log.date).toLocaleString()}</td>
+                              <td><span className="status-badge alert">Active Incident</span></td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+          </div>
+        </div>
+      );
+    }
+
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<App />);
+  </script>
+</body>
+</html>
